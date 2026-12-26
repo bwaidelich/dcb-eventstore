@@ -224,7 +224,7 @@ final class QueryItemTest extends TestCase
 
         $merged = $item1->merge($item2);
 
-        self::assertSame($item2->eventTypes, $merged->eventTypes);
+        self::assertNull($merged->eventTypes);
     }
 
     public function test_merge_with_null_eventTypes_in_second_item(): void
@@ -234,7 +234,7 @@ final class QueryItemTest extends TestCase
 
         $merged = $item1->merge($item2);
 
-        self::assertSame($item1->eventTypes, $merged->eventTypes);
+        self::assertNull($merged->eventTypes);
     }
 
     public function test_matchesEvent_returns_true_for_matching_type_and_tags(): void
