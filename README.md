@@ -182,9 +182,33 @@ $lastInvoiceCreatedEvent = $eventStore->read(
 $lastInvoiceNumber = $lastInvoiceCreatedEvent?->event->data->jsonDecode()['invoiceNumber'] ?? 0;
 ```
 
+### Head
+
+The `head()` function returns the `SequencePosition` of the last event in the Event Store, or `null` if it is empty:
+
+```php
+$headPosition = $eventStore->head();
+```
+
+If it is called _before_ reading the events that a decision is based on, the result is a "safe point" for an [Append Condition](#append-condition), even if no event matches the query.
+
 ## Write Events
 
-The `append()` function allows to write events.
+The `append()` function allows to write events. At least one event is required.
+
+It returns the `SequencePosition` of the last event that was appended with this call:
+
+```php
+use Wwwision\DCBEventStore\Event\Event;
+
+$position = $eventStore->append(Event::create(type: 'SomeEventType', data: 'some data'));
+$sequenceNumber = $position->value; // for example: 1234
+```
+
+This can be used, for example, to wait until a read model has processed the event.
+
+> [!NOTE]
+> The returned position is only safe as `after` of a subsequent [Append Condition](#append-condition) if this append had a condition with the same query. Otherwise, matching events that others appended in the meantime would be ignored
 
 ### Unconditional writes
 

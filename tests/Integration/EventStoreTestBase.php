@@ -457,6 +457,65 @@ abstract class EventStoreTestBase extends TestCase
         $this->conditionalAppendEvent(['type' => 'DoesNotMatter'], $query);
     }
 
+    public function test_head_returns_null_if_no_events_were_published(): void
+    {
+        self::assertNull($this->getEventStore()->head());
+    }
+
+    public function test_head_returns_position_of_last_event(): void
+    {
+        $this->appendDummyEvents();
+        self::assertEquals(SequencePosition::fromInteger(6), $this->getEventStore()->head());
+
+        $position = $this->appendEvents([['data' => 'g'], ['data' => 'h']]);
+        self::assertEquals($position, $this->getEventStore()->head());
+    }
+
+    public function test_head_can_be_used_as_safe_point_if_no_events_match_the_query(): void
+    {
+        $this->appendDummyEvents();
+        $query = Query::fromItems(QueryItem::create(eventTypes: 'SomeEventTypeThatDidNotOccur'));
+        $head = $this->getEventStore()->head();
+        $this->conditionalAppendEvent(['type' => 'SomeEventTypeThatDidNotOccur'], $query, $head);
+
+        $this->expectException(ConditionalAppendFailed::class);
+        $this->conditionalAppendEvent(['type' => 'SomeEventTypeThatDidNotOccur'], $query, $head);
+    }
+
+    public function test_append_returns_position_of_appended_event(): void
+    {
+        self::assertSame(1, $this->appendEvent(['data' => 'a'])->value);
+        self::assertSame(2, $this->appendEvent(['data' => 'b'])->value);
+    }
+
+    public function test_append_returns_position_of_last_appended_event(): void
+    {
+        $this->appendDummyEvents();
+
+        $position = $this->appendEvents([['data' => 'g'], ['data' => 'h'], ['data' => 'i']]);
+
+        self::assertEventStream($this->stream(Query::all(), ReadOptions::create(from: $position)), [
+            ['data' => 'i', 'position' => $position->value],
+        ]);
+    }
+
+    public function test_append_returns_position_if_condition_is_met(): void
+    {
+        $query = Query::fromItems(QueryItem::create(tags: 'foo:bar'));
+        $position = $this->conditionalAppendEvents([['data' => 'a', 'tags' => ['foo:bar']], ['data' => 'b', 'tags' => ['foo:bar']]], $query);
+        $position = $this->conditionalAppendEvent(['data' => 'c', 'tags' => ['foo:bar']], $query, $position);
+
+        self::assertEventStream($this->stream($query, ReadOptions::create(from: $position)), [
+            ['data' => 'c', 'position' => $position->value],
+        ]);
+    }
+
+    public function test_append_fails_if_no_events_are_specified(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->appendEvents([]);
+    }
+
     #[Group('feature_metadata')]
     public function test_add_and_read_metadata(): void
     {
@@ -506,33 +565,33 @@ abstract class EventStoreTestBase extends TestCase
     /**
      * @phpstan-param EventShape $event
      */
-    final protected function appendEvent(array $event): void
+    final protected function appendEvent(array $event): SequencePosition
     {
-        $this->appendEvents([$event]);
+        return $this->appendEvents([$event]);
     }
 
     /**
      * @phpstan-param EventShape[] $events
      */
-    final protected function appendEvents(array $events): void
+    final protected function appendEvents(array $events): SequencePosition
     {
-        $this->getEventStore()->append(Events::fromArray(array_map(self::arrayToEvent(...), $events)));
+        return $this->getEventStore()->append(Events::fromArray(array_map(self::arrayToEvent(...), $events)));
     }
 
     /**
      * @phpstan-param EventShape[] $events
      */
-    final protected function conditionalAppendEvents(array $events, Query $query, SequencePosition|null $after = null): void
+    final protected function conditionalAppendEvents(array $events, Query $query, SequencePosition|null $after = null): SequencePosition
     {
-        $this->getEventStore()->append(Events::fromArray(array_map(self::arrayToEvent(...), $events)), AppendCondition::create($query, $after));
+        return $this->getEventStore()->append(Events::fromArray(array_map(self::arrayToEvent(...), $events)), AppendCondition::create($query, $after));
     }
 
     /**
      * @phpstan-param EventShape $event
      */
-    final protected function conditionalAppendEvent(array $event, Query $query, SequencePosition|null $after = null): void
+    final protected function conditionalAppendEvent(array $event, Query $query, SequencePosition|null $after = null): SequencePosition
     {
-        $this->conditionalAppendEvents([$event], $query, $after);
+        return $this->conditionalAppendEvents([$event], $query, $after);
     }
 
     /**

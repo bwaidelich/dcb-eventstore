@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wwwision\DCBEventStore\Tests\Unit\InMemoryEventStore;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Medium;
 use PHPUnit\Framework\TestCase;
@@ -288,6 +289,35 @@ final class InMemoryEventStoreTest extends TestCase
 
         $events = iterator_to_array($eventStore->read(Query::all()));
         self::assertCount(3, $events);
+    }
+
+    public function test_append_returns_position_of_last_appended_event(): void
+    {
+        $eventStore = InMemoryEventStore::create($this->clock);
+
+        self::assertSame(1, $eventStore->append(Event::create('Event1', '{}'))->value);
+        self::assertSame(3, $eventStore->append(Events::fromArray([Event::create('Event2', '{}'), Event::create('Event3', '{}')]))->value);
+    }
+
+    public function test_append_fails_if_no_events_are_specified(): void
+    {
+        $eventStore = InMemoryEventStore::create($this->clock);
+
+        $this->expectException(InvalidArgumentException::class);
+        $eventStore->append(Events::none());
+    }
+
+    public function test_head_returns_null_if_event_store_is_empty(): void
+    {
+        self::assertNull(InMemoryEventStore::create($this->clock)->head());
+    }
+
+    public function test_head_returns_position_of_last_event(): void
+    {
+        $eventStore = InMemoryEventStore::create($this->clock);
+        $position = $eventStore->append(Events::fromArray([Event::create('Event1', '{}'), Event::create('Event2', '{}')]));
+
+        self::assertEquals($position, $eventStore->head());
     }
 
     public function test_append_with_condition_after_fails_when_events_exist_after_position(): void

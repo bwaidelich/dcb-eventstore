@@ -14,7 +14,7 @@ final class ReadOptions
     private function __construct(
         public readonly SequencePosition|null $from,
         public readonly int|null $limit,
-        public bool $backwards,
+        public readonly bool $backwards,
     ) {}
 
     /**
