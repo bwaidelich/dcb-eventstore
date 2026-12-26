@@ -7,6 +7,7 @@ namespace Wwwision\DCBEventStore\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Medium;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Wwwision\DCBEventStore\ReadOptions;
 use Wwwision\DCBEventStore\SequencedEvent\SequencePosition;
 
@@ -76,12 +77,10 @@ final class ReadOptionsTest extends TestCase
         self::assertTrue($options->backwards);
     }
 
-    public function test_backwards_property_is_mutable(): void
+    public function test_properties_are_readonly(): void
     {
-        $options = ReadOptions::create();
-        self::assertFalse($options->backwards);
-
-        $options->backwards = true;
-        self::assertTrue($options->backwards);
+        foreach (['from', 'limit', 'backwards'] as $propertyName) {
+            self::assertTrue((new ReflectionProperty(ReadOptions::class, $propertyName))->isReadOnly(), $propertyName);
+        }
     }
 }
