@@ -38,11 +38,21 @@ final class Query implements IteratorAggregate, JsonSerializable
         return new self([]);
     }
 
+    /**
+     * Returns a query that matches all events of this query and of the specified $items.
+     * A query without items matches every event already, so it is returned unchanged
+     */
     public function withAddedItems(QueryItem ...$items): self
     {
+        if ($this->items === []) {
+            return $this;
+        }
         return new self([...$this->items, ...$items]);
     }
 
+    /**
+     * Returns a query that matches all events that match this or the $other query
+     */
     public function merge(self $other): self
     {
         if ($this->items === []) {
