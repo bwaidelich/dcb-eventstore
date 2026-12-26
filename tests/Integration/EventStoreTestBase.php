@@ -457,6 +457,31 @@ abstract class EventStoreTestBase extends TestCase
         $this->conditionalAppendEvent(['type' => 'DoesNotMatter'], $query);
     }
 
+    public function test_head_returns_null_if_no_events_were_published(): void
+    {
+        self::assertNull($this->getEventStore()->head());
+    }
+
+    public function test_head_returns_position_of_last_event(): void
+    {
+        $this->appendDummyEvents();
+        self::assertEquals(SequencePosition::fromInteger(6), $this->getEventStore()->head());
+
+        $position = $this->appendEvents([['data' => 'g'], ['data' => 'h']]);
+        self::assertEquals($position, $this->getEventStore()->head());
+    }
+
+    public function test_head_can_be_used_as_safe_point_if_no_events_match_the_query(): void
+    {
+        $this->appendDummyEvents();
+        $query = Query::fromItems(QueryItem::create(eventTypes: 'SomeEventTypeThatDidNotOccur'));
+        $head = $this->getEventStore()->head();
+        $this->conditionalAppendEvent(['type' => 'SomeEventTypeThatDidNotOccur'], $query, $head);
+
+        $this->expectException(ConditionalAppendFailed::class);
+        $this->conditionalAppendEvent(['type' => 'SomeEventTypeThatDidNotOccur'], $query, $head);
+    }
+
     public function test_append_returns_position_of_appended_event(): void
     {
         self::assertSame(1, $this->appendEvent(['data' => 'a'])->value);

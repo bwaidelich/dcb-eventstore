@@ -182,6 +182,16 @@ $lastInvoiceCreatedEvent = $eventStore->read(
 $lastInvoiceNumber = $lastInvoiceCreatedEvent?->event->data->jsonDecode()['invoiceNumber'] ?? 0;
 ```
 
+### Head
+
+The `head()` function returns the `SequencePosition` of the last event in the Event Store, or `null` if it is empty:
+
+```php
+$headPosition = $eventStore->head();
+```
+
+If it is called _before_ reading the events that a decision is based on, the result is a "safe point" for an [Append Condition](#append-condition), even if no event matches the query.
+
 ## Write Events
 
 The `append()` function allows to write events. At least one event is required.

@@ -98,6 +98,14 @@ final class InMemoryEventStore implements EventStore
         return SequencedEvents::fromArray($matchingSequencedEvents);
     }
 
+    public function head(): SequencePosition|null
+    {
+        if ($this->sequencedEvents === []) {
+            return null;
+        }
+        return SequencePosition::fromInteger(count($this->sequencedEvents));
+    }
+
     public function append(Events|Event $events, AppendCondition|null $condition = null): SequencePosition
     {
         if ($events instanceof Event) {
