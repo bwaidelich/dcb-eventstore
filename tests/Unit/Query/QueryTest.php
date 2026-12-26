@@ -45,6 +45,13 @@ final class QueryTest extends TestCase
         self::assertSame([$item1, $item2, $item3], iterator_to_array($query));
     }
 
+    public function test_withAddedItems_returns_wildcard_query_if_source_is_wildcard_query(): void
+    {
+        $query = Query::all()->withAddedItems(QueryItem::create(eventTypes: 'SomeEventType'));
+        self::assertFalse($query->hasItems());
+        self::assertTrue($query->matchesEvent(Event::create(type: 'SomeOtherEventType', data: 'data')));
+    }
+
     public function test_merge_returns_wildcard_query_if_source_and_argument_are_wildcard_queries(): void
     {
         $mergedQuery = Query::all()->merge(Query::all());
@@ -199,7 +206,15 @@ final class QueryTest extends TestCase
             'items1' => [QueryItem::create(eventTypes: 'TypeA', tags: 'tag1')],
             'items2' => [QueryItem::create(tags: 'tag1')],
             'expectedResult' => [
-                QueryItem::create(eventTypes: 'TypeA', tags: 'tag1'),
+                QueryItem::create(tags: 'tag1'),
+            ],
+        ];
+
+        yield 'one without eventTypes, one with, same tags' => [
+            'items1' => [QueryItem::create(tags: 'tag1')],
+            'items2' => [QueryItem::create(eventTypes: 'TypeA', tags: 'tag1')],
+            'expectedResult' => [
+                QueryItem::create(tags: 'tag1'),
             ],
         ];
 
@@ -258,6 +273,16 @@ final class QueryTest extends TestCase
         $query1 = Query::fromItems(...$items1);
         $query2 = Query::fromItems(...$items2);
         $result = $query1->merge($query2);
+        foreach (['TypeA', 'TypeB', 'TypeC', 'TypeD', 'OtherType'] as $type) {
+            foreach ([[], ['tag1'], ['tag2'], ['tag1', 'tag2'], ['tag3']] as $tags) {
+                $event = Event::create(type: $type, data: 'data', tags: $tags);
+                self::assertSame(
+                    $query1->matchesEvent($event) || $query2->matchesEvent($event),
+                    $result->matchesEvent($event),
+                    sprintf('The merged query has to match the same events as the source queries. Event type: %s, tags: %s', $type, implode(', ', $tags)),
+                );
+            }
+        }
         self::assertEquals($expectedResult, iterator_to_array($result));
     }
 

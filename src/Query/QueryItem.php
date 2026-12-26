@@ -87,14 +87,8 @@ final class QueryItem
         if ($this->tags != $other->tags) {
             throw new InvalidArgumentException('Query items with tag mismatch cannot be merged');
         }
-        if ($this->eventTypes !== null) {
-            $mergedEventTypes = $this->eventTypes;
-            if ($other->eventTypes !== null) {
-                $mergedEventTypes = $mergedEventTypes->merge($other->eventTypes);
-            }
-        } else {
-            $mergedEventTypes = $other->eventTypes;
-        }
+        // An item without event types matches events of any type, so the merged item has to do that, too
+        $mergedEventTypes = $this->eventTypes !== null && $other->eventTypes !== null ? $this->eventTypes->merge($other->eventTypes) : null;
         return new self($mergedEventTypes, $this->tags, $this->onlyLastEvent);
     }
 
