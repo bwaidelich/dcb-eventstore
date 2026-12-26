@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wwwision\DCBEventStore;
 
 use InvalidArgumentException;
+use RuntimeException;
 use Wwwision\DCBEventStore\AppendCondition\AppendCondition;
 use Wwwision\DCBEventStore\Event\Event;
 use Wwwision\DCBEventStore\Event\Events;
@@ -36,6 +37,7 @@ interface EventStore
      * @return SequencePosition The position of the last event that was appended with this call, even if other events are appended concurrently
      * @throws ConditionalAppendFailed If specified $condition is violated
      * @throws InvalidArgumentException If $events is empty
+     * @throws RuntimeException If the underlying storage fails
      */
     public function append(Events|Event $events, AppendCondition|null $condition = null): SequencePosition;
 }
