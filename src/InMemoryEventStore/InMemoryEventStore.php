@@ -6,6 +6,7 @@ namespace Wwwision\DCBEventStore\InMemoryEventStore;
 
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
+use Webmozart\Assert\Assert;
 use Wwwision\DCBEventStore\AppendCondition\AppendCondition;
 use Wwwision\DCBEventStore\Event\Event;
 use Wwwision\DCBEventStore\Event\Events;
@@ -97,8 +98,12 @@ final class InMemoryEventStore implements EventStore
         return SequencedEvents::fromArray($matchingSequencedEvents);
     }
 
-    public function append(Events|Event $events, AppendCondition|null $condition = null): void
+    public function append(Events|Event $events, AppendCondition|null $condition = null): SequencePosition
     {
+        if ($events instanceof Event) {
+            $events = Events::fromArray([$events]);
+        }
+        Assert::minCount($events, 1, 'At least one event is required to append');
         if ($condition !== null) {
             $lastSequencedEvent = $this->read($condition->failIfEventsMatch, ReadOptions::create(backwards: true))->first();
             if ($lastSequencedEvent !== null) {
@@ -110,19 +115,17 @@ final class InMemoryEventStore implements EventStore
                 }
             }
         }
-        $sequencePosition = SequencePosition::fromInteger(count($this->sequencedEvents) + 1);
+        $sequencePosition = SequencePosition::fromInteger(count($this->sequencedEvents));
         $newSequencedEvents = [];
-        if ($events instanceof Event) {
-            $events = Events::fromArray([$events]);
-        }
         foreach ($events as $event) {
+            $sequencePosition = $sequencePosition->next();
             $newSequencedEvents[] = new SequencedEvent(
                 $sequencePosition,
                 $this->clock->now(),
                 $event,
             );
-            $sequencePosition = $sequencePosition->next();
         }
         $this->sequencedEvents = [...$this->sequencedEvents, ...$newSequencedEvents];
+        return $sequencePosition;
     }
 }

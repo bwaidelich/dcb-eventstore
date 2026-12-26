@@ -102,11 +102,16 @@ abstract class EventStoreConcurrencyTestBase extends TestCase
                 $events[] = Event::create(type: self::either(...$eventTypes), data: EventData::fromString(json_encode($eventData, JSON_THROW_ON_ERROR)), tags: Tags::create(...self::some($numberOfTags, ...$tags)), metadata: EventMetadata::none());
             }
             try {
-                static::createEventStore()->append(Events::fromArray($events), AppendCondition::create($query, $expectedHighestSequencePosition));
+                $position = static::createEventStore()->append(Events::fromArray($events), AppendCondition::create($query, $expectedHighestSequencePosition));
             } catch (ConditionalAppendFailed $e) {
+                continue;
             }
+            $eventAtPosition = static::createEventStore()->read(Query::all(), ReadOptions::create(from: $position, limit: 1))->first();
+            self::assertSame($position->value, $eventAtPosition?->position->value);
+            self::assertSame($events[$numberOfEvents - 1]->data->value, $eventAtPosition->event->data->value, 'append() has to return the position of the last event it appended');
         }
-        $this->expectNotToPerformAssertions();
+        // every append might have failed due to a violated condition
+        $this->addToAssertionCount(1);
     }
 
     final public static function validateEvents(): void

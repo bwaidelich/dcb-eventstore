@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Wwwision\DCBEventStore;
 
+use InvalidArgumentException;
 use Wwwision\DCBEventStore\AppendCondition\AppendCondition;
 use Wwwision\DCBEventStore\Event\Event;
 use Wwwision\DCBEventStore\Event\Events;
 use Wwwision\DCBEventStore\Exceptions\ConditionalAppendFailed;
 use Wwwision\DCBEventStore\Query\Query;
 use Wwwision\DCBEventStore\SequencedEvent\SequencedEvents;
+use Wwwision\DCBEventStore\SequencedEvent\SequencePosition;
 
 /**
  * Contract for the Events Store adapter
@@ -29,9 +31,11 @@ interface EventStore
      *
      * NOTE: This is an atomic operation, so either _all_ events will be committed or _none_
      *
-     * @param Events|Event $events The events (or a single event) to append to the event stream
+     * @param Events|Event $events The events (or a single event) to append to the event stream. At least one event is required
      * @param AppendCondition|null $condition The condition that has to be met. If no $condition is specified, events are emitted without any constraint checks
+     * @return SequencePosition The position of the last event that was appended with this call, even if other events are appended concurrently
      * @throws ConditionalAppendFailed If specified $condition is violated
+     * @throws InvalidArgumentException If $events is empty
      */
-    public function append(Events|Event $events, AppendCondition|null $condition = null): void;
+    public function append(Events|Event $events, AppendCondition|null $condition = null): SequencePosition;
 }
